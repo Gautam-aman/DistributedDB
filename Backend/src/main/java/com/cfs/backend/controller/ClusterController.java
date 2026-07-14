@@ -5,8 +5,11 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-@Data
+@RestController
+@RequestMapping("/clusters")
 public class ClusterController {
 
 	private final RaftNode raftNode;
@@ -15,7 +18,7 @@ public class ClusterController {
 		this.raftNode = raftNode;
 	}
 
-	@GetMapping("/cluster/info")
+	@GetMapping("/info")
 	public RaftNode info() {
 		return raftNode;
 	}

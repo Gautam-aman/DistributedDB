@@ -1,0 +1,34 @@
+package com.cfs.backend.storage;
+
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class StateMachine {
+
+	// Actual Db
+	private final Map<String , String> store = new ConcurrentHashMap<>();
+
+	public void put(String key , String value){
+		store.put(key, value);
+	}
+
+	public String get(String key){
+		return store.get(key);
+	}
+
+	public void delete(String key){
+		store.remove(key);
+	}
+
+	public Map<String, String> getAll(){
+		return store;
+	}
+
+}

@@ -21,4 +21,8 @@ public class RaftLog {
 		return entries.size();
 	}
 
+	public synchronized LogEntry get(long index){
+		return entries.get((int)index-1);
+	}
+
 }

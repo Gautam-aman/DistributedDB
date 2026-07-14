@@ -15,5 +15,6 @@ public class RaftNode {
 	private String votedFor;
 
 	private volatile long lastHeartbeatTime;
+	private volatile long commitIndex = 0 ;
 
 }

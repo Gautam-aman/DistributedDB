@@ -7,6 +7,7 @@ import com.cfs.backend.raft.NodeRole;
 import com.cfs.backend.raft.RaftLog;
 import com.cfs.backend.raft.RaftNode;
 import com.cfs.backend.raft.ReplicationService;
+import com.cfs.backend.raft.StateMachineApplier;
 import com.cfs.backend.storage.StateMachine;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -24,6 +25,7 @@ public class DatabaseService {
 	private final RaftLog raftLog;
 	private final LogReplicationService replicationService;
 	private final RaftNode raftNode;
+	private final StateMachineApplier stateMachineApplier;
 
 	public void put(String key , String value) {
 
@@ -46,8 +48,9 @@ public class DatabaseService {
 			throw new RuntimeException("Failed to replicate");
 		}
 
-		walManager.append(entry);
-		stateMachine.put(key, value);
+		raftNode.setCommitIndex(entry.getIndex());
+		stateMachineApplier.apply(entry);
+
 
 	}
 

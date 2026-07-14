@@ -1,0 +1,8 @@
+server:
+  port: 8083
+
+raft:
+  node-id: node-3
+  peers:
+    - http://localhost:8081
+    - http://localhost:8082

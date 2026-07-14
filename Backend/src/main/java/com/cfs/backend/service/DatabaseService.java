@@ -2,6 +2,11 @@ package com.cfs.backend.service;
 
 import com.cfs.backend.data.WALManager;
 import com.cfs.backend.model.LogEntry;
+import com.cfs.backend.raft.LogReplicationService;
+import com.cfs.backend.raft.NodeRole;
+import com.cfs.backend.raft.RaftLog;
+import com.cfs.backend.raft.RaftNode;
+import com.cfs.backend.raft.ReplicationService;
 import com.cfs.backend.storage.StateMachine;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
@@ -16,17 +21,34 @@ public class DatabaseService {
 
 	private final StateMachine stateMachine;
 	private final WALManager walManager;
+	private final RaftLog raftLog;
+	private final LogReplicationService replicationService;
+	private final RaftNode raftNode;
 
 	public void put(String key , String value) {
 
-		LogEntry logEntry = LogEntry.builder()
+		if (raftNode.getRole() != NodeRole.LEADER) {
+			throw new RuntimeException("Not a leader node");
+		}
+
+		LogEntry entry = LogEntry.builder()
+				.term(raftNode.getCurrentTerm())
+				.index(raftLog.getLastIndex())
 				.operation("PUT")
 				.key(key)
 				.value(value)
 				.build();
 
-		walManager.append(logEntry);
-		stateMachine.put(key,value);
+		raftLog.append(entry);
+
+		boolean committed = replicationService.replicate(entry);
+		if (!committed){
+			throw new RuntimeException("Failed to replicate");
+		}
+
+		walManager.append(entry);
+		stateMachine.put(key, value);
+
 	}
 
 	public String get(String key) {

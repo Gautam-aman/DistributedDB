@@ -9,15 +9,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.cfs.backend.model.LogEntry;
+import com.cfs.backend.raft.RaftLog;
+import com.cfs.backend.raft.RaftNode;
+import com.cfs.backend.raft.ReplicationService;
+import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
+@RequiredArgsConstructor
 @Component
 public class WALManager {
 
 	// WAL -> Write Ahead Log
 
 	private static final String LOG_FILE = "data/node.log";
+
 
 	public synchronized void append(LogEntry logEntry) {
 		try(BufferedWriter writer = new BufferedWriter(new FileWriter(LOG_FILE, true))) {

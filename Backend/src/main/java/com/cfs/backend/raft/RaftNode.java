@@ -12,5 +12,6 @@ public class RaftNode {
 	private NodeRole role;
 	private long currentTerm;
 	private String leaderId;
+	private String votedFor;
 
 }

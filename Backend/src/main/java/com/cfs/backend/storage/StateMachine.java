@@ -30,4 +30,15 @@ public class StateMachine {
 		return store;
 	}
 
+	public void apply(String operation , String key , String value){
+		switch (operation) {
+			case "PUT":
+				store.put(key, value);
+				break;
+			case "DELETE":
+				store.remove(key);
+				break;
+		}
+	}
+
 }

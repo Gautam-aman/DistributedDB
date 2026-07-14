@@ -1,7 +1,12 @@
 package com.cfs.backend.data;
 
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.cfs.backend.model.LogEntry;
 
@@ -31,6 +36,38 @@ public class WALManager {
 		catch(Exception ex){
 			throw new RuntimeException(ex);
 		}
+	}
+
+	public List<LogEntry> readLogs() {
+		List<LogEntry> logs = new ArrayList<>();
+		File file = new File(LOG_FILE);
+
+		if (!file.exists()) {
+			return logs;
+		}
+
+		try(BufferedReader reader = new BufferedReader(new FileReader(file))) {
+			String line;
+
+			while ((line = reader.readLine()) != null) {
+				String[] parts = line.split(",");
+				String operation = parts[0];
+				String key = parts[1];
+				//String value = parts[2];
+
+				String value = parts.length > 2 ? parts[2] : null;
+
+				logs.add(new LogEntry(operation, key, value));
+
+			}
+
+		}
+		catch(Exception ex){
+			throw new RuntimeException(ex);
+		}
+
+		return logs;
+
 	}
 
 }

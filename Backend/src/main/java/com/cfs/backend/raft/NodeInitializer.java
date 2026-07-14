@@ -23,6 +23,7 @@ public class NodeInitializer {
 		raftNode.setNodeId(clusterConfig.getNodeId());
 		raftNode.setRole(NodeRole.FOLLOWER);
 		raftNode.setCurrentTerm(0);
+		raftNode.setLastHeartbeatTime(System.currentTimeMillis());
 		System.out.println("Started Node: " + raftNode.getNodeId());
 	}
 

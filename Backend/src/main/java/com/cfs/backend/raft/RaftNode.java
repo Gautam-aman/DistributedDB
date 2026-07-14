@@ -14,4 +14,6 @@ public class RaftNode {
 	private String leaderId;
 	private String votedFor;
 
+	private volatile long lastHeartbeatTime;
+
 }

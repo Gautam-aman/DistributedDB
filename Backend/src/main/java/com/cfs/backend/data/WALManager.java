@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class WALManager {
 
+	// WAL -> Write Ahead Log
+
 	private static final String LOG_FILE = "data/node.log";
 
 	public synchronized void append(LogEntry logEntry) {

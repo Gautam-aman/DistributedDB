@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import org.springframework.stereotype.Component;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,5 +15,7 @@ public class LogEntry {
 	private  String operation;
 	private String key;
 	private String value;
+	private long index;
+	private long term;
 
 }

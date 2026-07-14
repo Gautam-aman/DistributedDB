@@ -1,6 +1,7 @@
 package com.cfs.backend.raft;
 
 
+import java.sql.Time;
 import java.util.Random;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -25,6 +26,7 @@ public class ElectionService {
 	private final Random random = new Random();
 	private final RestTemplate restTemplate = new RestTemplate();
 	private final ClusterConfig clusterConfig;
+	private final ScheduledExecutorService heartbeatScheduler = Executors.newSingleThreadScheduledExecutor();
 	
 
 
@@ -40,10 +42,22 @@ public class ElectionService {
 	}
 
 	private void onElectionTimeout() {
+
+		long now = System.currentTimeMillis();
+		long elapsed = now - raftNode.getLastHeartbeatTime();
 		if (raftNode.getRole() == NodeRole.LEADER) {
 			return;
 		}
-		startElection();
+		if (elapsed >= 150){
+			startElection();
+		}
+
+		scheduleElectionTimeout();
+
+		/*if (raftNode.getRole() == NodeRole.LEADER) {
+			return;
+		}
+		startElection();*/
 	}
 
 	private void startElection() {
@@ -81,9 +95,42 @@ public class ElectionService {
 		if (votes >= majority) {
 			raftNode.setRole(NodeRole.LEADER);
 			raftNode.setLeaderId(raftNode.getNodeId());
+			startHeartbeat();
 			System.out.println(
 					raftNode.getNodeId()
 							+ " ELECTED LEADER");
+		}
+
+	}
+
+	private void startHeartbeat() {
+		heartbeatScheduler.scheduleAtFixedRate(
+				this::sendHeartbeats,
+				0,
+				100,
+				TimeUnit.MILLISECONDS
+		);
+	}
+
+	private void sendHeartbeats() {
+		if (raftNode.getRole() != NodeRole.LEADER) {
+			return;
+		}
+
+		for(String peerPerson : clusterConfig.getPeers()) {
+			try{
+				AppendEntriesRequest request = new AppendEntriesRequest(
+						(raftNode.getCurrentTerm()),
+						raftNode.getNodeId()
+				);
+				restTemplate.postForObject(
+						peerPerson +
+								"/raft/append-entries",
+						request,
+						AppendEntriesResponse.class
+				);
+			}
+			catch (Exception ignored){}
 		}
 
 	}

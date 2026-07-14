@@ -2,6 +2,9 @@ package com.cfs.backend.service;
 
 import com.cfs.backend.data.WALManager;
 import com.cfs.backend.model.LogEntry;
+import com.cfs.backend.raft.ClusterConfig;
+import com.cfs.backend.raft.CommitRequest;
+import com.cfs.backend.raft.CommitResponse;
 import com.cfs.backend.raft.LogReplicationService;
 import com.cfs.backend.raft.NodeRole;
 import com.cfs.backend.raft.RaftLog;
@@ -15,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +30,8 @@ public class DatabaseService {
 	private final LogReplicationService replicationService;
 	private final RaftNode raftNode;
 	private final StateMachineApplier stateMachineApplier;
+	private final ClusterConfig clusterConfig;
+	private final RestTemplate restTemplate = new RestTemplate();
 
 	public void put(String key , String value) {
 
@@ -49,9 +55,31 @@ public class DatabaseService {
 		}
 
 		raftNode.setCommitIndex(entry.getIndex());
+		notifyFollowers(entry.getIndex());
 		stateMachineApplier.apply(entry);
 
 
+	}
+
+	private void notifyFollowers(long index) {
+		for (String peer :
+				clusterConfig.getPeers()) {
+
+			try {
+
+				restTemplate.postForObject(
+
+						peer + "/raft/commit",
+
+						new CommitRequest(
+								index),
+
+						CommitResponse.class
+				);
+
+			} catch (Exception ignored) {
+			}
+		}
 	}
 
 	public String get(String key) {

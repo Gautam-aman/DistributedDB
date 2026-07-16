@@ -10,4 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ReplicationRequest {
 	private LogEntry entry;
+	private long prevLogIndex;
+	private long prevLogTerm;
 }

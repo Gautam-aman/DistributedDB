@@ -23,8 +23,7 @@ public class LogReplicationService {
 						restTemplate.postForObject(
 								peerPersons +
 										"/raft/replicate",
-								new ReplicationRequest(
-										entry),
+								new ReplicationRequest(entry),
 								ReplicationResponse.class
 						);
 

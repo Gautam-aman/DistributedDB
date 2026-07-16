@@ -34,5 +34,18 @@ public class RaftLog {
 				.toList();
 	}
 
+	public synchronized LogEntry getEntry(long index) {
+		if (index <= 0 || index > entries.size()) {
+			return null;
+		}
+		return entries.get((int) index - 1);
+	}
+
+	public synchronized void truncateFrom(long index) {
+		while (entries.size() >= index) {
+			entries.removeLast();
+		}
+	}
+
 
 }

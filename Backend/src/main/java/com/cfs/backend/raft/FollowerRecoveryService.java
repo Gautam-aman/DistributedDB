@@ -57,7 +57,8 @@ public class FollowerRecoveryService{
 		}
 
 		System.out.println(raftNode.getNodeId() + " synced " + logs.size() + " logs");
-
 	}
+
+
 
 }

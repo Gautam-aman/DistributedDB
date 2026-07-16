@@ -27,5 +27,12 @@ public class RaftLog {
 
 	public synchronized int size() {return entries.size();}
 
+	public synchronized List<LogEntry> getEntriesAfter(long index) {
+		return entries.stream()
+				.filter(e ->
+						e.getIndex() > index)
+				.toList();
+	}
+
 
 }

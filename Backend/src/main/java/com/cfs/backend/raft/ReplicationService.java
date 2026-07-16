@@ -21,6 +21,14 @@ public class ReplicationService {
 			}
 		}
 
+		LogEntry existing = raftLog.getEntry(replicationRequest.getEntry().getIndex());
+
+		if (existing != null && existing.getTerm() != replicationRequest.getEntry().getTerm()) {
+			raftLog.truncateFrom(replicationRequest.getEntry().getIndex());
+			existing = null;
+		}
+		if (existing == null) {raftLog.append(replicationRequest.getEntry());}
+
 		return new ReplicationResponse(true);
 
 	}

@@ -28,37 +28,28 @@ public class FollowerRecoveryService{
 	}
 
 	private void syncFromLeader() {
-		for(String peers : clusterConfig.getPeers()){
-			try{
-				List<LogEntry> logs = restTemplate.exchange(
-						peers + "/raft/logs", HttpMethod.GET,
-						null,
-						new ParameterizedTypeReference<List<LogEntry>>() {
-						}).getBody();
-				if (logs == null) {
+		long localIndex = raftLog.getLastIndex();
+		for (String peer : clusterConfig.getPeers()) {
+			try {
+				SyncResponse response = restTemplate.postForObject(peer + "/raft/sync",
+								new SyncRequest(localIndex),
+								SyncResponse.class);
+				if (response == null) {
 					continue;
 				}
-				recoverLogs(logs);
+				recoverLogs(response.getEntries());
 				break;
-			}catch (Exception ignored){}
+			} catch (Exception ignored) {}
 		}
 	}
 
-	private void recoverLogs(List<LogEntry> logs) {
-
-		long localLastIndex = raftLog.getLastIndex();
-		for(LogEntry entry : logs){
-			if(entry.getIndex() <= localLastIndex){
-				continue;
-			}
+	private void recoverLogs(
+			List<LogEntry> logs) {
+		for (LogEntry entry : logs) {
 			raftLog.append(entry);
-			stateMachine.apply(entry.getOperation(),entry.getKey(),entry.getValue());
-			raftNode.setCommitIndex(entry.getIndex());
-		}
-
-		System.out.println(raftNode.getNodeId() + " synced " + logs.size() + " logs");
+			stateMachine.apply(entry.getOperation(), entry.getKey(),  entry.getValue());
+			raftNode.setCommitIndex(
+					entry.getIndex());}
+		System.out.println(raftNode.getNodeId() + " recovered " + logs.size() + " entries");
 	}
-
-
-
 }

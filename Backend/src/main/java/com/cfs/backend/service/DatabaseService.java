@@ -9,11 +9,9 @@ import com.cfs.backend.raft.LogReplicationService;
 import com.cfs.backend.raft.NodeRole;
 import com.cfs.backend.raft.RaftLog;
 import com.cfs.backend.raft.RaftNode;
-import com.cfs.backend.raft.ReplicationService;
 import com.cfs.backend.raft.StateMachineApplier;
 import com.cfs.backend.storage.StateMachine;
-import lombok.Builder;
-import lombok.NoArgsConstructor;
+
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Repository;

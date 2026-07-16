@@ -25,4 +25,7 @@ public class RaftLog {
 		return entries.get((int)index-1);
 	}
 
+	public synchronized int size() {return entries.size();}
+
+
 }

@@ -27,6 +27,8 @@ public class ElectionService {
 	private final RestTemplate restTemplate = new RestTemplate();
 	private final ClusterConfig clusterConfig;
 	private final ScheduledExecutorService heartbeatScheduler = Executors.newSingleThreadScheduledExecutor();
+	private final ReplicationTracker tracker;
+	private final RaftLog raftLog;
 	
 
 
@@ -94,6 +96,7 @@ public class ElectionService {
 		int majority = ((clusterConfig.getPeers().size()+1)/2+ 1);
 		if (votes >= majority) {
 			raftNode.setRole(NodeRole.LEADER);
+			initializeFollowerIndexes();
 			raftNode.setLeaderId(raftNode.getNodeId());
 			startHeartbeat();
 			System.out.println(
@@ -101,6 +104,16 @@ public class ElectionService {
 							+ " ELECTED LEADER");
 		}
 
+	}
+
+	private void initializeFollowerIndexes() {
+		long next = raftLog.getLastIndex() + 1;
+		for (String peer : clusterConfig.getPeers()) {
+			tracker.setNextIndex(
+					peer,
+					next
+			);
+		}
 	}
 
 	private void startHeartbeat() {

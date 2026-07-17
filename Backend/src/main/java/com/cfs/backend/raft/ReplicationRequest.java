@@ -12,4 +12,10 @@ public class ReplicationRequest {
 	private LogEntry entry;
 	private long prevLogIndex;
 	private long prevLogTerm;
+
+	public ReplicationRequest(LogEntry entry) {
+	}
+
+	public ReplicationRequest(long l, long prevLogIndex, LogEntry entry) {
+	}
 }

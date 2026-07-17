@@ -13,6 +13,7 @@ public class LogReplicationService {
 	private final RaftNode raftNode;
 	private final RaftLog raftLog;
 	private final RestTemplate restTemplate = new RestTemplate();
+	private final ReplicationTracker tracker;
 
 	public boolean replicate(LogEntry entry) {
 		int ack = 1;
@@ -40,4 +41,69 @@ public class LogReplicationService {
 		return ack >= majority;
 	}
 
+	private boolean replicateToFollower(
+			String follower,
+			LogEntry entry) {
+
+		long nextIndex =
+				tracker.getNextIndex(
+						follower);
+
+		while (nextIndex > 0) {
+
+			try {
+
+				LogEntry previous =
+						raftLog.getEntry(
+								nextIndex - 1);
+
+				ReplicationRequest request =
+						new ReplicationRequest(
+
+								previous == null
+										? 0
+										: previous.getIndex(),
+
+								previous == null
+										? 0
+										: previous.getTerm(),
+
+								entry
+						);
+
+				ReplicationResponse response =
+						restTemplate.postForObject(
+
+								follower +
+										"/raft/replicate",
+
+								request,
+
+								ReplicationResponse.class
+						);
+
+				if (response != null &&
+						response.isSuccess()) {
+
+					tracker.setNextIndex(
+							follower,
+							entry.getIndex() + 1);
+
+					return true;
+				}
+
+				nextIndex--;
+
+				tracker.setNextIndex(
+						follower,
+						nextIndex);
+
+			} catch (Exception e) {
+
+				return false;
+			}
+		}
+
+		return false;
+	}
 }

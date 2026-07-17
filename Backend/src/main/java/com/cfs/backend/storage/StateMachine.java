@@ -46,4 +46,8 @@ public class StateMachine {
 		}
 	}
 
+	public Map<String , String> getStore(){
+		return store;
+	}
+
 }

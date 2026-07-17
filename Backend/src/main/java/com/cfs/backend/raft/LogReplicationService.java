@@ -28,7 +28,9 @@ public class LogReplicationService {
 								ReplicationResponse.class
 						);
 
-				if (response != null && 	response.isSuccess()) {
+				boolean success = replicateToFollower(peerPersons, entry);
+
+				if (response != null && 	response.isSuccess() && success) {
 					ack++;
 				}
 

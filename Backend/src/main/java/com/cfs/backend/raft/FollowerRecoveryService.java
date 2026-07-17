@@ -3,6 +3,7 @@ package com.cfs.backend.raft;
 import java.util.List;
 
 import com.cfs.backend.model.LogEntry;
+import com.cfs.backend.service.SnapshotManager;
 import com.cfs.backend.storage.StateMachine;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -21,9 +22,11 @@ public class FollowerRecoveryService{
 	private final RestTemplate restTemplate;
 	private final RaftLog raftLog;
 	private final StateMachine stateMachine;
+	private final SnapshotManager snapshotManager;
 
 	@PostConstruct
 	public void recover(){
+		snapshotManager.restoreSnapshot();
 		syncFromLeader();
 	}
 

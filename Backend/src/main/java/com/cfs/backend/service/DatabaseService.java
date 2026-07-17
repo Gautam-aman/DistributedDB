@@ -30,6 +30,8 @@ public class DatabaseService {
 	private final StateMachineApplier stateMachineApplier;
 	private final ClusterConfig clusterConfig;
 	private final RestTemplate restTemplate = new RestTemplate();
+	private final SnapshotManager snapshotManager;
+	private static final int SNAPSHOT_THRESHOLD = 100;
 
 	public void put(String key , String value) {
 
@@ -53,6 +55,9 @@ public class DatabaseService {
 		}
 
 		raftNode.setCommitIndex(entry.getIndex());
+		if (entry.getIndex() % SNAPSHOT_THRESHOLD == 0) {
+			snapshotManager.createSnapshot();
+		}
 		notifyFollowers(entry.getIndex());
 		stateMachineApplier.apply(entry);
 

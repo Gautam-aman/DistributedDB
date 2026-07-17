@@ -47,5 +47,9 @@ public class RaftLog {
 		}
 	}
 
+	public synchronized void compact(long index) {
+		entries.removeIf(e -> e.getIndex() <= index);
+	}
+
 
 }

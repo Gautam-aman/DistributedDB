@@ -16,12 +16,11 @@ public class HeartbeatService {
 	private final RaftNode raftNode;
 
 	public synchronized AppendEntriesResponse handleHeartbeat(AppendEntriesRequest request) {
-		if (request.getTerm() < raftNode.getCurrentTerm()){
-			return new AppendEntriesResponse(raftNode.getCurrentTerm(), false);
+		if (request.getTerm() >= raftNode.getCurrentTerm()){
+			raftNode.setCurrentTerm(request.getTerm());
+			raftNode.setRole(NodeRole.FOLLOWER);
+			raftNode.setLeaderId(request.getLeaderId());
 		}
-		raftNode.setCurrentTerm(request.getTerm());
-		raftNode.setLeaderId(request.getLeaderId());
-		raftNode.setRole(NodeRole.FOLLOWER);
 		raftNode.setLastHeartbeatTime(System.currentTimeMillis());
 		return new AppendEntriesResponse(raftNode.getCurrentTerm(), true);
 	}

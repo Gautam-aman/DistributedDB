@@ -34,13 +34,21 @@ public class ElectionService {
 
 	@PostConstruct
 	public void startElectionTimer() {
+		if (raftNode.isElectionInProgress()) {
+			return;
+		}
+		raftNode.setElectionInProgress(true);
 		scheduleElectionTimeout();
 	}
 
 	private void scheduleElectionTimeout() {
-		long timeout = 150 + random.nextInt(150);
+		long timeout = generateElectionTimeout();
 		scheduler.schedule(this::onElectionTimeout , timeout , TimeUnit.MILLISECONDS);
 		System.out.println(raftNode.getNodeId() + "timeout = " + timeout + "ms");
+	}
+
+	private long generateElectionTimeout() {
+		return 150 + random.nextInt(150);
 	}
 
 	private void onElectionTimeout() {
@@ -102,7 +110,10 @@ public class ElectionService {
 			System.out.println(
 					raftNode.getNodeId()
 							+ " ELECTED LEADER");
+			raftNode.setElectionInProgress(false);
+			return;
 		}
+		raftNode.setElectionInProgress(false);
 
 	}
 

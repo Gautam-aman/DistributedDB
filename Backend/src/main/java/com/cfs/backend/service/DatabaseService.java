@@ -1,6 +1,7 @@
 package com.cfs.backend.service;
 
 import com.cfs.backend.data.WALManager;
+import com.cfs.backend.exception.NotLeaderException;
 import com.cfs.backend.model.LogEntry;
 import com.cfs.backend.raft.ClusterConfig;
 import com.cfs.backend.raft.CommitRequest;
@@ -36,7 +37,7 @@ public class DatabaseService {
 	public void put(String key , String value) {
 
 		if (raftNode.getRole() != NodeRole.LEADER) {
-			throw new RuntimeException("Not a leader node");
+			throw new NotLeaderException();
 		}
 
 		LogEntry entry = LogEntry.builder()

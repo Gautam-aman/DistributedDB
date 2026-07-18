@@ -16,5 +16,5 @@ public class RaftNode {
 
 	private volatile long lastHeartbeatTime;
 	private volatile long commitIndex = 0 ;
-
+	private volatile boolean electionInProgress;
 }

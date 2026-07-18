@@ -1,5 +1,6 @@
 package com.cfs.backend.controller;
 
+import com.cfs.backend.raft.ClusterStatus;
 import com.cfs.backend.raft.RaftNode;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,17 @@ public class ClusterController {
 	@GetMapping("/info")
 	public RaftNode info() {
 		return raftNode;
+	}
+
+	@GetMapping("/status")
+	public ClusterStatus status() {
+		return new ClusterStatus(
+				raftNode.getNodeId(),
+				raftNode.getRole(),
+				raftNode.getCurrentTerm(),
+				raftNode.getLeaderId(),
+				raftNode.getCommitIndex()
+		);
 	}
 
 

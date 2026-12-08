@@ -1,0 +1,5 @@
+.DS_Store
+.idea/
+*.iml
+Backend/data/
+Backend/target/

@@ -1,0 +1,3 @@
+raft:
+  # Single-node cluster for the Spring context test: it elects itself immediately.
+  data-dir: target/test-raft-${random.uuid}

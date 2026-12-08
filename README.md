@@ -2,6 +2,12 @@
 
 AtlasDB is a key-value store built from scratch in Java 21 and Spring Boot. It replicates every write across a cluster with the [Raft consensus algorithm](https://raft.github.io/raft.pdf), so the data stays consistent and available as long as a majority of nodes are up.
 
+## Architecture walkthrough
+
+![AtlasDB architecture walkthrough (animated)](docs/media/atlasdb.gif)
+
+*60 seconds: leader election, how a write is replicated and committed, surviving a leader crash, and snapshots with InstallSnapshot. [Watch the MP4 in higher quality](docs/media/atlasdb.mp4).*
+
 The Raft core (`com.cfs.backend.raft`) is plain Java with no Spring dependency. Spring Boot only supplies the HTTP layer, which keeps the core testable: the test suite runs a real 3-node cluster in one JVM over an in-memory network that can partition nodes.
 
 ## What is implemented

@@ -2,7 +2,8 @@ server:
   port: 8081
 
 raft:
-  node-id: node-1
+  node-id: http://localhost:8081
+  data-dir: data/node-1
   peers:
     - http://localhost:8082
     - http://localhost:8083

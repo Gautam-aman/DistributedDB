@@ -1,387 +1,104 @@
-# AtlasDB - Raft-Based Distributed Database
+# AtlasDB: Raft-Based Distributed Key-Value Store
 
-## Overview
+AtlasDB is a key-value store built from scratch in Java 21 and Spring Boot. It replicates every write across a cluster with the [Raft consensus algorithm](https://raft.github.io/raft.pdf), so the data stays consistent and available as long as a majority of nodes are up.
 
-AtlasDB is a distributed key-value database built from scratch in Java and Spring Boot, implementing the Raft consensus algorithm for leader election, log replication, fault tolerance, and automatic recovery.
+The Raft core (`com.cfs.backend.raft`) is plain Java with no Spring dependency. Spring Boot only supplies the HTTP layer, which keeps the core testable: the test suite runs a real 3-node cluster in one JVM over an in-memory network that can partition nodes.
 
-The project demonstrates how modern distributed systems such as etcd, Consul, TiKV, and CockroachDB maintain strong consistency across multiple nodes while tolerating failures.
+## What is implemented
 
-## Key Features
-
-### Distributed Consensus (Raft)
-
-* Leader Election
-* Randomized Election Timeouts
-* Heartbeats (AppendEntries RPC)
-* Term-based Leadership
-* Automatic Leader Failover
-* Majority Quorum-Based Decisions
-
-### Replication
-
-* Write-Ahead Logging (WAL)
-* Log Replication Across Nodes
-* Commit Index Management
-* Majority Acknowledgement Before Commit
-* Incremental Follower Synchronization
-* Log Consistency Verification
-* Automatic Log Repair using nextIndex
-
-### Fault Tolerance
-
-* Follower Crash Recovery
-* Persistent Raft State
-* Persistent Log Storage
-* Snapshot-Based Recovery
-* Automatic Cluster Healing
-* Node Rejoin Synchronization
-
-### Storage Engine
-
-* In-Memory State Machine
-* ConcurrentHashMap-Based KV Store
-* Write-Ahead Log Persistence
-* Snapshot Creation
-* Log Compaction
-
-### Observability
-
-* Cluster Status Endpoint
-* Leader Identification
-* Commit Index Tracking
-* Election Monitoring
-
----
+| Raft feature | Where |
+|--------------|-------|
+| Leader election with randomized timeouts (300–600 ms), heartbeats every 75 ms | `RaftNode.tick`, `startElection` |
+| Election restriction: votes only for candidates whose log is at least as up to date (last term, then last index) | `RaftNode.handleRequestVote` |
+| Terms: any higher term in a request or response makes the node step down | `RaftNode.stepDown` |
+| Log replication with the `prevLogIndex`/`prevLogTerm` consistency check and conflict truncation | `RaftNode.handleAppendEntries` |
+| Fast log repair: followers return the first index of the conflicting term | `AppendEntriesResponse.conflictIndex` |
+| Commit rule: an entry commits once on a majority **and** from the leader's current term; each new leader appends a no-op | `RaftNode.advanceCommitIndex`, `becomeLeader` |
+| Persistence: `currentTerm`, `votedFor` and log entries are fsynced before replying; whole-file writes use temp file + atomic rename | `DurableStore` |
+| Snapshots every 100 applied entries with log compaction | `RaftNode.takeSnapshot`, `RaftLog.compactUpTo` |
+| InstallSnapshot for followers that fall behind the compacted log | `RaftNode.handleInstallSnapshot` |
+| Parallel RPCs with 200 ms timeouts on virtual threads | `HttpTransport` |
+| Client writes wait until committed and applied; followers redirect clients to the leader (HTTP 307) | `RaftNode.submit`, `ApiExceptionHandler` |
 
 ## Architecture
 
-```text
-                    Client
-                       |
-                  REST API
-                       |
-          +------------+------------+
-          |                         |
-      Leader                   Followers
-      Node-1                   Node-2
-          |                         |
-          +------ Raft RPC ---------+
-          |                         |
-                           Follower
-                            Node-3
-
-                 -------------------
-                 |     Raft Layer   |
-                 -------------------
-                           |
-                 -------------------
-                 |    Raft Log      |
-                 -------------------
-                           |
-                 -------------------
-                 | Commit Index     |
-                 -------------------
-                           |
-                 -------------------
-                 | State Machine    |
-                 -------------------
-                           |
-                 -------------------
-                 | Snapshot Store   |
-                 -------------------
+```
+            client
+              │  POST /kv  (followers answer 307 → leader)
+              ▼
+   ┌─────────────────────┐   AppendEntries / RequestVote / InstallSnapshot
+   │ Leader (RaftNode)   │──────────────── HTTP + JSON ───────────────┐
+   │  RaftLog            │                                            ▼
+   │  StateMachine (map) │                                ┌─────────────────────┐
+   │  DurableStore       │                                │ Followers           │
+   └─────────────────────┘                                │  same components    │
+     data/node-1/meta, raft.log, snapshot.bin             └─────────────────────┘
 ```
 
----
+Write path: the leader appends the entry to its log (fsync), replicates it in parallel, commits it once a majority has it, applies it to the in-memory map, and only then answers the client.
 
-## Raft Workflow
-
-### Leader Election
-
-```text
-FOLLOWER
-    |
-Election Timeout
-    |
-    v
-CANDIDATE
-    |
-RequestVote RPC
-    |
-Majority Votes
-    |
-    v
-LEADER
-```
-
-### Log Replication
-
-```text
-Client Write
-      |
-      v
-Leader Append Log
-      |
-Replicate to Followers
-      |
-Majority Acknowledgement
-      |
-Commit Entry
-      |
-Apply To State Machine
-```
-
-### Automatic Recovery
-
-```text
-Follower Crash
-      |
-Follower Restart
-      |
-Load Snapshot
-      |
-Load Persistent Log
-      |
-Incremental Synchronization
-      |
-Cluster Consistent
-```
-
----
-
-## Project Structure
-
-```text
-src/main/java/com/cfs/backend
-
-├── controller
-│   ├── KVController
-│   ├── VoteController
-│   ├── HeartbeatController
-│   ├── ReplicationController
-│   └── ClusterController
-│
-├── raft
-│   ├── RaftNode
-│   ├── RaftLog
-│   ├── RaftLogStore
-│   ├── ElectionService
-│   ├── VoteService
-│   ├── HeartbeatService
-│   ├── ReplicationService
-│   ├── LogReplicationService
-│   ├── CommitService
-│   ├── ReplicationTracker
-│   ├── PersistentRaftState
-│   └── RaftStateManager
-│
-├── storage
-│   ├── StateMachine
-│   ├── WALManager
-│   ├── StateMachineApplier
-│   └── RecoveryManager
-│
-├── snapshot
-│   ├── Snapshot
-│   └── SnapshotManager
-│
-├── dto
-│   └── ClusterStatus
-│
-├── exception
-│   ├── NotLeaderException
-│   └── GlobalExceptionHandler
-│
-└── model
-    ├── LogEntry
-    ├── VoteRequest
-    ├── VoteResponse
-    ├── AppendEntriesRequest
-    ├── AppendEntriesResponse
-    ├── ReplicationRequest
-    ├── ReplicationResponse
-    ├── CommitRequest
-    ├── CommitResponse
-    ├── SyncRequest
-    └── SyncResponse
-```
-
----
-
-## Running a 3-Node Cluster
-
-### Node 1
+## Run a 3-node cluster
 
 ```bash
-mvn spring-boot:run \
--Dspring-boot.run.profiles=node1
+cd Backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=node1   # :8081
+./mvnw spring-boot:run -Dspring-boot.run.profiles=node2   # :8082
+./mvnw spring-boot:run -Dspring-boot.run.profiles=node3   # :8083
 ```
 
-### Node 2
+Each node keeps its data in `Backend/data/node-N/`. Delete those folders to start from an empty cluster.
+
+## API
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/kv` | `{"key":"user","value":"aman"}`; returns after the write is committed |
+| GET | `/kv/{key}` | Value from the leader (404 if missing) |
+| DELETE | `/kv/{key}` | Delete a key (replicated like a write) |
+| GET | `/cluster/status` | Role, term, leader, commit index, log and snapshot position |
+| POST | `/raft/request-vote`, `/raft/append-entries`, `/raft/install-snapshot` | Node-to-node RPCs |
+
+A follower answers client requests with `307 Temporary Redirect` and a `Location` pointing at the leader, so `curl -L` reaches the leader directly. With no leader elected yet it answers `503`; a write that cannot reach a majority in 3 s answers `504`.
 
 ```bash
-mvn spring-boot:run \
--Dspring-boot.run.profiles=node2
+curl -L -X POST localhost:8081/kv -H 'Content-Type: application/json' -d '{"key":"user","value":"aman"}'
+curl -L localhost:8082/kv/user
+curl localhost:8083/cluster/status
 ```
 
-### Node 3
+### Failover demo
+
+1. Start all three nodes and write a few keys.
+2. Find the leader with `/cluster/status` and stop it (Ctrl+C).
+3. Within about a second, one of the others becomes leader in a higher term; writes keep working.
+4. Restart the old leader: it rejoins as a follower, and its log is repaired from the new leader.
+
+## Tests
 
 ```bash
-mvn spring-boot:run \
--Dspring-boot.run.profiles=node3
+cd Backend && ./mvnw verify
 ```
 
----
+- `RaftClusterTest` runs 3 nodes over an in-memory network and checks:
+  - exactly one leader per term;
+  - replication to every node;
+  - redirects from followers;
+  - committed writes survive leader failure, while a write the isolated old leader could not replicate is discarded;
+  - a candidate with a stale log is refused;
+  - restart recovery from disk;
+  - a lagging follower catching up through InstallSnapshot.
+- `RaftLogTest` covers index arithmetic, truncation, compaction, and the on-disk format.
+- `BackendApplicationTests` boots the Spring app and exercises the HTTP API and the RPC JSON round trip.
 
-## API Examples
+## Known limitations
 
-### Put Key
+- **Reads are served by the leader without ReadIndex.** A leader cut off by a partition can return stale data until it learns about the new term. Next step: ReadIndex (confirm leadership with a heartbeat round before answering).
+- **No cluster membership changes.** The node list is static.
+- **No client sessions.** If a write commits but the response is lost, a client retry applies it twice.
+- **Snapshots copy the whole map, and InstallSnapshot sends it in one request.** That's fine for a learning-sized dataset; large states need chunked transfer.
+- **No pre-vote or check-quorum.** A node that keeps getting partitioned can bump terms and disrupt a healthy leader.
 
-```http
-POST /kv
+## References
 
-{
-  "key":"user",
-  "value":"aman"
-}
-```
-
-### Get Key
-
-```http
-GET /kv/user
-```
-
-### Delete Key
-
-```http
-DELETE /kv/user
-```
-
-### Cluster Status
-
-```http
-GET /cluster/status
-```
-
-Example Response:
-
-```json
-{
-  "nodeId":"node-1",
-  "role":"LEADER",
-  "currentTerm":12,
-  "leaderId":"node-1",
-  "commitIndex":157
-}
-```
-
----
-
-## Failure Recovery Demo
-
-### Step 1
-
-Start all three nodes.
-
-```text
-Node1 -> Leader
-Node2 -> Follower
-Node3 -> Follower
-```
-
-### Step 2
-
-Insert records.
-
-```text
-PUT user=aman
-PUT city=delhi
-```
-
-### Step 3
-
-Terminate leader.
-
-```text
-Node1 Down
-```
-
-### Step 4
-
-Automatic election occurs.
-
-```text
-Node2 -> Leader
-Node3 -> Follower
-```
-
-### Step 5
-
-Continue writes successfully.
-
-```text
-PUT country=india
-```
-
-### Step 6
-
-Restart Node1.
-
-```text
-Node1 -> Follower
-Node1 -> Synchronizes Logs
-Node1 -> Cluster Consistent
-```
-
----
-
-## Concepts Implemented
-
-* Raft Consensus Algorithm
-* Distributed Systems Fundamentals
-* Strong Consistency
-* Quorum-Based Commit
-* Leader Election
-* Heartbeats
-* Log Replication
-* Commit Index
-* Write-Ahead Logging
-* Crash Recovery
-* Persistent Metadata
-* Snapshotting
-* Log Compaction
-* Incremental Synchronization
-* Conflict Resolution
-* Automatic Log Repair
-* Fault Tolerance
-
----
-
-## Future Enhancements
-
-* InstallSnapshot RPC
-* Linearizable Reads
-* Membership Changes
-* Dynamic Cluster Scaling
-* Prometheus Metrics
-* Grafana Dashboards
-* Docker Deployment
-* Kubernetes Deployment
-* gRPC-Based Replication
-* Multi-Raft Sharding
-* SQL Layer
-* Distributed Transactions
-
----
-
-## Inspiration
-
-This project draws inspiration from the design principles used in:
-
-* etcd
-* Consul
-* TiKV
-* CockroachDB
-* Apache Ratis
-
-while implementing the core algorithms from scratch for educational and engineering purposes.
+- Diego Ongaro and John Ousterhout, *In Search of an Understandable Consensus Algorithm* (2014)
+- etcd/raft, Apache Ratis
